@@ -555,28 +555,43 @@ $('date').onclick = () => {
       : format(first) + ' 〜 最後の日を選択'
   }
 
-  function drawMonth(grid, label, m) {
-    label.textContent = m.slice(0, 4) + '年' + Number(m.slice(5, 7)) + '月'
-    const offset = (new Date(m).getUTCDay() + 6) % 7
-    grid.innerHTML = Array.from({ length: 42 }, (_, i) => {
-      const d = plus(m, i - offset)
-      if (!validDay(d) || monthOf(d) !== m) return '<span></span>'
+  const narrow = window.matchMedia?.('(max-width: 820px)')
+  const monthName = d => d.slice(0, 4) + '年' + Number(d.slice(5, 7)) + '月'
+  function drawCalendar(grid, label, from, through = from) {
+    // On phones the next month continues in the same row, without blank cells.
+    const joined = from !== through
+    label.textContent = monthName(from) + (joined ? '〜' + Number(through.slice(5, 7)) + '月' : '')
+    const offset = (new Date(from).getUTCDay() + 6) % 7
+    const until = through === '9999-12-01' ? '9999-12-31' : plus(following(through), -1)
+    const length = offset + span(from, until)
+    grid.innerHTML = Array.from({ length }, (_, i) => {
+      if (i < offset) return '<span></span>'
+      const d = plus(from, i - offset)
       const current = d === today ? ' aria-current="date"' : ''
-      const name = label.textContent + Number(d.slice(8)) + '日' + weekdays[i % 7] + '曜日'
-      return `<button data-day="${d}" aria-label="${name}"${current}>${Number(d.slice(8))}</button>`
+      const later = joined && d >= through ? ' class="next-dates"' : ''
+      const day = Number(d.slice(8))
+      const name = monthName(d) + day + '日' + weekdays[i % 7] + '曜日'
+      const text = joined && d === through ? Number(d.slice(5, 7)) + '/1' : day
+      return `<button data-day="${d}" aria-label="${name}"${current}${later}>${text}</button>`
     }).join('')
   }
   function showMonth(d) {
     month = monthOf(d)
     $('monthBack').disabled = month === '0000-01-01'
     $('monthNext').disabled = month === '9999-12-01'
-    drawMonth(grids[0], $('monthLabel'), month)
-    if (!$('monthNext').disabled) drawMonth(grids[1], $('secondLabel'), following(month))
+    const next = $('monthNext').disabled ? null : following(month)
+    drawCalendar(grids[0], $('monthLabel'), month, narrow?.matches && next ? next : month)
+    if (next && !narrow?.matches) drawCalendar(grids[1], $('secondLabel'), next)
     else {
       grids[1].innerHTML = ''
       $('secondLabel').textContent = ''
     }
     highlight()
+  }
+  if (narrow) {
+    const redraw = () => showMonth(month)
+    narrow.addEventListener('change', redraw)
+    modal.addEventListener('close', () => narrow.removeEventListener('change', redraw), { once: true })
   }
   $('monthBack').onclick = () => showMonth(plus(month, -1))
   $('monthNext').onclick = () => showMonth(following(month))

@@ -132,10 +132,13 @@ test('compact range controls, weekday labels and hidden sharing menu', async () 
     }
   const run = new Function('window', 'document', 'location', 'setInterval', 'fetch', script)
   let target
+  const compact = { matches: false, addEventListener(type, fn) { this.redraw = fn } }
+  const browser = { addEventListener() {}, matchMedia: q => q === '(max-width: 820px)' ? compact : null }
+  nodes.modal.addEventListener = () => {}
   const loc = new URL('https://example.org/?start=2026-12-31&end=2027-01-13#' + 'a'.repeat(48))
   loc.assign = (url) => (target = url)
   run(
-    { addEventListener() {} },
+    browser,
     doc,
     loc,
     () => {},
@@ -154,6 +157,7 @@ test('compact range controls, weekday labels and hidden sharing menu', async () 
     return {
       children: [],
       set innerHTML(markup) {
+        this.markup = markup
         this.children = Array.from(markup.matchAll(/data-day="([^"]+)"/g), ([, day]) => ({
           dataset: { day }, classList: { toggle() {} }, setPointerCapture() {},
         }))
@@ -192,6 +196,35 @@ test('compact range controls, weekday labels and hidden sharing menu', async () 
   assert.equal(target.search, '?start=2026-12-31&end=2027-01-02')
   nodes.monthBack.onclick()
   assert.equal(nodes.monthLabel.textContent, '2026年12月')
+  const pointer = { pointerId: 9, button: 0, isPrimary: true }
+  // A phone shows both months in one grid, including every day of January.
+  compact.matches = true
+  compact.redraw()
+  assert.equal(nodes.monthLabel.textContent, '2026年12月〜1月')
+  assert.equal(grid.children.length, 62)
+  assert.equal(second.children.length, 0)
+  assert.match(grid.markup, /data-day="2027-01-01" aria-label="2027年1月1日金曜日"[^>]*>1\/1</)
+  assert.equal(grid.children[30].dataset.day, '2026-12-31')
+  assert.equal(grid.children[31].dataset.day, '2027-01-01')
+  tap('2026-12-28')
+  tap('2027-01-03')
+  assert.equal(selected().length, 7)
+  nodes.move.onclick()
+  assert.equal(target.search, '?start=2026-12-28&end=2027-01-03')
+  assert.equal(target.hash, loc.hash)
+  grid.onpointerdown({ ...pointer, target: cell('2026-12-28') })
+  doc.elementFromPoint = () => cell('2027-01-10')
+  grid.onpointermove(pointer)
+  grid.onpointerup(pointer)
+  assert.equal(selected().length, 14)
+  nodes.move.onclick()
+  assert.equal(target.search, '?start=2026-12-28&end=2027-01-10')
+  tap('2027-01-31')
+  compact.matches = false
+  compact.redraw()
+  assert.ok(nodes.move.disabled)
+  tap('2026-12-31')
+  assert.equal(selected().length, 32)
   for (let i = 0; i < 14; i++) nodes.monthNext.onclick()
   tap('2028-02-29')
   tap('2028-02-25')
@@ -199,7 +232,6 @@ test('compact range controls, weekday labels and hidden sharing menu', async () 
   tap('2028-02-29')
   tap('2028-02-29')
   assert.deepEqual(selected(), ['2028-02-29'])
-  const pointer = { pointerId: 9, button: 0, isPrimary: true }
   grid.onpointerdown({ ...pointer, target: cell('2028-02-27') })
   doc.elementFromPoint = () => cell('2028-03-02', second)
   grid.onpointermove(pointer)

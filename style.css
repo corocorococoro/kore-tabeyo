@@ -854,6 +854,24 @@ dialog .range-note {
   }
   .period-picker, .months { grid-template-columns: 1fr; }
   .period-picker { gap: 12px; }
+  .months { gap: 0; }
+  .month-panel strong { font-size: .95rem; }
+  .calendar-days {
+    grid-auto-rows: clamp(32px, calc((100dvh - 380px) / 10), 44px);
+    row-gap: 2px;
+  }
+  .calendar-days .next-dates:not([aria-pressed="true"]) {
+    background: #f2f5f2;
+  }
+  .range-footer {
+    position: sticky;
+    bottom: -16px;
+    z-index: 1;
+    background: white;
+    padding-block: 9px;
+    margin-top: 8px;
+  }
+  #monthBack, #monthNext { padding-inline: 7px; }
   .month-panel + .month-panel, #dismiss { display: none; }
   .range-presets {
     padding: 0;
