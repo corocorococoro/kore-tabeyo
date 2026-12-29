@@ -150,14 +150,66 @@ test('compact range controls, weekday labels and hidden sharing menu', async () 
   nodes.share.onclick()
   assert.equal(nodes.options.open, false)
   assert.equal(nodes.link.value, loc.href)
+  const grid = nodes.calendarDays = {
+    children: [],
+    setPointerCapture() {},
+    set innerHTML(markup) {
+      this.children = Array.from(markup.matchAll(/data-day="([^"]+)"/g), ([, day]) => ({
+        dataset: { day }, classList: { toggle() {} }, setPointerCapture() {},
+      }))
+    },
+  }
+  const cell = day => {
+    const button = grid.children.find(b => b.dataset.day === day)
+    assert.ok(button, day + ' should be visible')
+    return button
+  }
+  const tap = day => grid.onclick({ target: cell(day) })
+  const selected = () => grid.children.filter(b => b.ariaPressed === 'true').map(b => b.dataset.day)
   nodes.date.onclick()
-  nodes.start.value = '2028-02-25'
+  assert.doesNotMatch(nodes.modal.innerHTML, /type="date"|開始日|終了日/)
+  assert.equal(nodes.lengthDays.value, '14')
+  assert.equal(nodes.move.textContent, '12/31 〜 2027/1/13 を表示')
   nodes.seven.onclick()
-  assert.equal(nodes.end.value, '2028-03-02')
+  tap('2026-12-29')
+  assert.equal(selected().length, 7)
+  nodes.move.onclick()
+  assert.equal(target.search, '?start=2026-12-29&end=2027-01-04')
+  assert.equal(target.hash, loc.hash)
+  nodes.monthNext.onclick()
+  assert.equal(nodes.monthLabel.textContent, '2027年1月')
+  nodes.monthBack.onclick()
+  assert.equal(nodes.monthLabel.textContent, '2026年12月')
+  for (let i = 0; i < 14; i++) nodes.monthNext.onclick()
+  tap('2028-02-25')
+  assert.equal(nodes.move.textContent, '2/25 〜 3/2 を表示')
+  assert.ok(selected().includes('2028-02-29'))
   nodes.fourteen.onclick()
-  assert.equal(nodes.end.value, '2028-03-09')
-  nodes.end.value = '2028-02-28'
-  nodes.end.onchange()
+  assert.equal(nodes.move.textContent, '2/25 〜 3/9 を表示')
+  nodes.lengthDays.value = '０'
+  nodes.lengthDays.oninput()
+  assert.ok(nodes.move.disabled)
+  nodes.lengthDays.value = '１'
+  nodes.lengthDays.oninput()
+  assert.deepEqual(selected(), ['2028-02-25'])
+  assert.ok(nodes.shorter.disabled)
+  nodes.longer.onclick()
+  tap('2028-02-29')
+  assert.deepEqual(selected(), ['2028-02-29', '2028-03-01'])
+  nodes.shorter.onclick()
+  const pointer = { pointerId: 9, button: 0, isPrimary: true }
+  grid.onpointerdown({ ...pointer, target: cell('2028-02-27') })
+  doc.elementFromPoint = () => cell('2028-03-02')
+  grid.onpointermove(pointer)
+  assert.equal(nodes.lengthDays.value, '5')
+  grid.onpointercancel(pointer)
+  assert.deepEqual(selected(), ['2028-02-29'])
+  grid.onpointerdown({ ...pointer, target: cell('2028-02-28') })
+  doc.elementFromPoint = () => cell('2028-02-25')
+  grid.onpointermove(pointer)
+  grid.onpointerup(pointer)
+  grid.onclick({ target: cell('2028-02-28'), detail: 1 })
+  assert.equal(nodes.lengthDays.value, '4')
   nodes.move.onclick()
   assert.equal(target.search, '?start=2028-02-25&end=2028-02-28')
   assert.equal(target.hash, loc.hash)

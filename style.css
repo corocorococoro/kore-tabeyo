@@ -709,52 +709,159 @@ dialog p {
     padding: 8px;
   }
 }
-.quick,
-.datepair,
+.range-length, .stepper, .month-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.range-length > button {
+  min-height: 44px;
+  padding: 6px 2px;
+  flex: 1;
+}
+.range-length > button[aria-pressed="true"] {
+  color: white;
+  background: var(--green);
+  border-color: var(--green);
+}
+.stepper {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  gap: 0;
+  font-size: .9rem;
+}
+.stepper button {
+  background: transparent;
+  color: var(--green);
+  border: 0;
+  width: 39px;
+  height: 42px;
+  padding: 0;
+  font-size: 1.15rem;
+}
+#lengthDays {
+  width: 3.1em;
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 600;
+  padding: 0;
+  height: 40px;
+  border: 0;
+}
+.month-bar {
+  margin: 12px 0 6px;
+}
+.month-bar strong {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+.month-bar button {
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: .875rem;
+  border: 0;
+  color: var(--green);
+  background: var(--light);
+}
+.week-labels, #calendarDays {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  text-align: center;
+}
+.week-labels {
+  padding-block: 4px;
+  color: #5d6b63;
+  font-size: .875rem;
+}
+#calendarDays {
+  row-gap: 3px;
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#calendarDays button {
+  position: relative;
+  padding: 0;
+  height: clamp(36px,5.5dvh,44px);
+  border-radius: 0;
+  border: 0;
+  font-size: 1rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  transition: none;
+  transform: none;
+}
+#calendarDays button:focus-visible {
+  outline: 2px solid #203d32;
+  outline-offset: -2px;
+}
+.week-labels :nth-child(7n+6), #calendarDays :nth-child(7n+6) {
+  color: #426b9b;
+}
+.week-labels :nth-child(7n), #calendarDays :nth-child(7n) {
+  color: #ae4944;
+}
+#calendarDays button.outside {
+  color: #858b86;
+}
+#calendarDays [aria-current]::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+  border-radius: 50%;
+}
+#calendarDays button[aria-pressed="true"] {
+  background: #e0f1e7;
+  color: #225e46;
+  font-weight: 600;
+}
+#calendarDays button:is(.range-start,.range-end) {
+  color: white;
+  background: var(--green);
+}
+#calendarDays :is(.range-start,:nth-child(7n+1)) {
+  border-top-left-radius: 12px;
+  border-bottom-left-radius: 12px;
+}
+#calendarDays :is(.range-end,:nth-child(7n)) {
+  border-top-right-radius: 12px;
+  border-bottom-right-radius: 12px;
+}
+#move {
+  width: 100%;
+  padding-inline: 6px;
+  font-size: 1rem;
+}
+dialog :is(.range-note,.range-tip) {
+  text-align: center;
+  color: #58665e;
+  font-size: .875rem;
+  margin: 10px 0;
+}
+dialog .range-note {
+  margin-bottom: 0;
+}
+@media (max-width: 370px) {
+  .stepper button { width: 34px; }
+  #move { font-size: .9rem; }
+  .month-bar button { padding-inline: 7px; }
+}
 #pager {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.quick button.selected {
-  background: #e6f2e9;
-  border-color: #c5dccb;
-  color: #26563d;
-}
-
-.datepair label {
-  flex: 1;
-  min-width: 0;
-}
-.datepair input {
-  height: 46px;
-  appearance: none;
-}
-.quick strong {
-  margin-left: auto;
-  color: var(--green);
-}
-#pager {
   justify-content: center;
   margin-bottom: 12px;
 }
 #pager[hidden] {
   display: none;
 }
-
 @media (max-width: 750px) {
-  .datepair {
-    display: block;
-  }
-  .quick {
-    gap: 7px;
-  }
-  .quick button {
-    padding: 8px 12px;
-  }
-  .actions button {
-    padding: 9px 11px !important;
-  }
+  .actions button { padding: 9px 11px !important; }
 }
 .times {
   border: 0;
