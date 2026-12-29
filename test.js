@@ -150,58 +150,60 @@ test('compact range controls, weekday labels and hidden sharing menu', async () 
   nodes.share.onclick()
   assert.equal(nodes.options.open, false)
   assert.equal(nodes.link.value, loc.href)
-  const grid = nodes.calendarDays = {
-    children: [],
-    setPointerCapture() {},
-    set innerHTML(markup) {
-      this.children = Array.from(markup.matchAll(/data-day="([^"]+)"/g), ([, day]) => ({
-        dataset: { day }, classList: { toggle() {} }, setPointerCapture() {},
-      }))
-    },
+  function fakeGrid() {
+    return {
+      children: [],
+      set innerHTML(markup) {
+        this.children = Array.from(markup.matchAll(/data-day="([^"]+)"/g), ([, day]) => ({
+          dataset: { day }, classList: { toggle() {} }, setPointerCapture() {},
+        }))
+      },
+    }
   }
-  const cell = day => {
-    const button = grid.children.find(b => b.dataset.day === day)
+  const grid = nodes.calendarDays = fakeGrid()
+  const second = nodes.secondDays = fakeGrid()
+  const cell = (day, panel = grid) => {
+    const button = panel.children.find(b => b.dataset.day === day)
     assert.ok(button, day + ' should be visible')
     return button
   }
-  const tap = day => grid.onclick({ target: cell(day) })
-  const selected = () => grid.children.filter(b => b.ariaPressed === 'true').map(b => b.dataset.day)
+  const tap = (day, panel = grid) => panel.onclick({ target: cell(day, panel) })
+  const selected = () => [...grid.children, ...second.children]
+    .filter(b => b.ariaPressed === 'true').map(b => b.dataset.day)
   nodes.date.onclick()
-  assert.doesNotMatch(nodes.modal.innerHTML, /type="date"|開始日|終了日/)
-  assert.equal(nodes.lengthDays.value, '14')
-  assert.equal(nodes.move.textContent, '12/31 〜 2027/1/13 を表示')
-  nodes.seven.onclick()
+  assert.doesNotMatch(nodes.modal.innerHTML, /type="date"|lengthDays/)
+  assert.equal(nodes.chosenDates.textContent, '12/31 〜 2027/1/13（14日間）')
+  assert.equal(selected().length, 14)
   tap('2026-12-29')
+  assert.ok(nodes.move.disabled)
+  nodes.move.onclick()
+  assert.equal(target, undefined)
+  assert.deepEqual(selected(), ['2026-12-29'])
+  tap('2027-01-04', second)
   assert.equal(selected().length, 7)
   nodes.move.onclick()
   assert.equal(target.search, '?start=2026-12-29&end=2027-01-04')
   assert.equal(target.hash, loc.hash)
+  tap('2026-12-31')
   nodes.monthNext.onclick()
   assert.equal(nodes.monthLabel.textContent, '2027年1月')
+  tap('2027-01-02')
+  nodes.move.onclick()
+  assert.equal(target.search, '?start=2026-12-31&end=2027-01-02')
   nodes.monthBack.onclick()
   assert.equal(nodes.monthLabel.textContent, '2026年12月')
   for (let i = 0; i < 14; i++) nodes.monthNext.onclick()
-  tap('2028-02-25')
-  assert.equal(nodes.move.textContent, '2/25 〜 3/2 を表示')
-  assert.ok(selected().includes('2028-02-29'))
-  nodes.fourteen.onclick()
-  assert.equal(nodes.move.textContent, '2/25 〜 3/9 を表示')
-  nodes.lengthDays.value = '０'
-  nodes.lengthDays.oninput()
-  assert.ok(nodes.move.disabled)
-  nodes.lengthDays.value = '１'
-  nodes.lengthDays.oninput()
-  assert.deepEqual(selected(), ['2028-02-25'])
-  assert.ok(nodes.shorter.disabled)
-  nodes.longer.onclick()
   tap('2028-02-29')
-  assert.deepEqual(selected(), ['2028-02-29', '2028-03-01'])
-  nodes.shorter.onclick()
+  tap('2028-02-25')
+  assert.equal(nodes.chosenDates.textContent, '2/25 〜 2/29（5日間）')
+  tap('2028-02-29')
+  tap('2028-02-29')
+  assert.deepEqual(selected(), ['2028-02-29'])
   const pointer = { pointerId: 9, button: 0, isPrimary: true }
   grid.onpointerdown({ ...pointer, target: cell('2028-02-27') })
-  doc.elementFromPoint = () => cell('2028-03-02')
+  doc.elementFromPoint = () => cell('2028-03-02', second)
   grid.onpointermove(pointer)
-  assert.equal(nodes.lengthDays.value, '5')
+  assert.equal(selected().length, 5)
   grid.onpointercancel(pointer)
   assert.deepEqual(selected(), ['2028-02-29'])
   grid.onpointerdown({ ...pointer, target: cell('2028-02-28') })
@@ -209,10 +211,28 @@ test('compact range controls, weekday labels and hidden sharing menu', async () 
   grid.onpointermove(pointer)
   grid.onpointerup(pointer)
   grid.onclick({ target: cell('2028-02-28'), detail: 1 })
-  assert.equal(nodes.lengthDays.value, '4')
+  assert.equal(selected().length, 4)
   nodes.move.onclick()
   assert.equal(target.search, '?start=2028-02-25&end=2028-02-28')
   assert.equal(target.hash, loc.hash)
+  tap('2028-02-01')
+  const now = new Date(Date.now() + 9 * 3600000)
+  const iso = d => d.toISOString().slice(0, 10)
+  for (const [id, n] of [['seven', 7], ['fourteen', 14]]) {
+    nodes[id].onclick()
+    assert.equal(nodes[id].ariaPressed, 'true')
+    assert.equal(selected().length, n)
+    assert.equal(selected()[0], iso(now))
+    assert.equal(nodes.move.disabled, false)
+  }
+  for (const id of ['thisMonth', 'nextMonth']) {
+    now.setUTCDate(1)
+    if (id === 'nextMonth') now.setUTCMonth(now.getUTCMonth() + 1)
+    nodes[id].onclick()
+    assert.equal(selected()[0], iso(now))
+    assert.equal(selected().length, grid.children.length)
+    assert.equal(nodes[id].ariaPressed, 'true')
+  }
 })
 test('optional meal times, multiple dinners, edits and older meals', async () => {
   const key = 'd'.repeat(48),

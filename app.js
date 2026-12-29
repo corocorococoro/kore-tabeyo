@@ -491,137 +491,155 @@ function open(title, body) {
   resizeDialog()
 }
 $('date').onclick = () => {
+  const monthOf = day => day.slice(0, 7) + '-01'
+  const following = month => monthOf(plus(month, 31))
+  const thisMonth = monthOf(today)
+  const nextMonth = following(thisMonth)
+  const shortcuts = [
+    ['seven', '今日から7日間', today, plus(today, 6)],
+    ['fourteen', '今日から14日間', today, plus(today, 13)],
+    ['thisMonth', '今月', thisMonth, plus(nextMonth, -1)],
+    ['nextMonth', '来月', nextMonth, plus(following(nextMonth), -1)],
+  ]
+  const weekdays = '月火水木金土日'
+  const calendar = (label, id) => `
+    <section class="month-panel">
+      <strong id="${label}" aria-live="polite"></strong>
+      <div class="week-labels" aria-hidden="true">${[...weekdays].map(d => '<span>' + d + '</span>').join('')}</div>
+      <div class="calendar-days" id="${id}" role="group" aria-labelledby="${label}"></div>
+    </section>`
   open('献立の期間', `
-    <div class="range-length">
-      <button id="seven">7日間</button><button id="fourteen">14日間</button>
-      <div class="stepper">
-        <button id="shorter" aria-label="1日減らす">−</button>
-        <input id="lengthDays" aria-label="日数" inputmode="numeric" maxlength="7" type="text">
-        <span>日</span><button id="longer" aria-label="1日増やす">＋</button>
+    <div class="period-picker">
+      <div class="range-presets" role="group" aria-label="期間のショートカット">
+        ${shortcuts.map(([id, text]) => '<button id="' + id + '">' + text + '</button>').join('')}
+      </div>
+      <div class="months">
+        <button id="monthBack" aria-label="前の月">前月</button>
+        ${calendar('monthLabel', 'calendarDays')}
+        ${calendar('secondLabel', 'secondDays')}
+        <button id="monthNext" aria-label="次の月">翌月</button>
       </div>
     </div>
-    <div class="month-bar">
-      <strong id="monthLabel" aria-live="polite"></strong>
-      <button id="goToday">今日</button>
-      <button id="monthBack" aria-label="前の月">前月</button>
-      <button id="monthNext" aria-label="次の月">翌月</button>
+    <div class="range-footer">
+      <div id="chosenDates" role="status"></div>
+      <button id="dismiss">キャンセル</button>
+      <button class="primary" id="move">適用</button>
     </div>
-    <div class="week-labels" aria-hidden="true">${[...'月火水木金土日'].map(d => '<span>' + d + '</span>').join('')}</div>
-    <div id="calendarDays" role="group" aria-labelledby="monthLabel"></div>
-    <p class="range-tip">日付をタップするか、好きな範囲をなぞってください。</p>
-    <button class="primary" id="move" aria-live="polite"></button>
     <p class="range-note">買い足しと購入チェックは期間ごとに保存されます。</p>
   `)
-  let first = start, count = days, month = start.slice(0, 7) + '-01'
-  const grid = $('calendarDays'), field = $('lengthDays')
-  const shortDate = d => d.slice(5).split('-').map(Number).join('/')
-  const displayDate = d => (d.slice(0, 4) === month.slice(0, 4) ? '' : d.slice(0, 4) + '/') + shortDate(d)
-  const maxDays = () => span(first, '9999-12-31')
-  const lastDay = () => count > 0 && count <= maxDays() ? plus(first, count - 1) : null
 
-  function highlight() {
-    const last = lastDay()
-    $('seven').ariaPressed = String(count === 7)
-    $('fourteen').ariaPressed = String(count === 14)
-    $('shorter').disabled = count <= 1
-    $('longer').disabled = count >= maxDays()
-    $('move').disabled = !last
-    $('move').textContent = last
-      ? displayDate(first) + (count === 1 ? '' : ' 〜 ' + displayDate(last)) + ' を表示'
-      : '日数を確認してください'
-    for (const cell of grid.children) {
-      const d = cell.dataset.day
-      cell.ariaPressed = String(!!last && d >= first && d <= last)
-      cell.classList.toggle('range-start', d === first && !!last)
-      cell.classList.toggle('range-end', d === last)
+  let month = monthOf(start)
+  let first = start, last = end
+  const grids = [$('calendarDays'), $('secondDays')]
+  const format = d => (d.slice(0, 4) === month.slice(0, 4) ? '' : d.slice(0, 4) + '/') +
+    d.slice(5).split('-').map(Number).join('/')
+  const ordered = (a, b) => a <= b ? [a, b] : [b, a]
+
+  function highlight(hover) {
+    const [from, to] = ordered(first, last || hover || first)
+    for (const grid of grids) {
+      for (const cell of grid.children) {
+        const d = cell.dataset.day
+        if (!d) continue
+        cell.ariaPressed = String(d >= from && d <= to)
+        cell.classList.toggle('range-start', d === from)
+        cell.classList.toggle('range-end', d === to)
+      }
     }
+    for (const [id, , a, b] of shortcuts) {
+      $(id).ariaPressed = String(first === a && last === b)
+    }
+    $('move').disabled = !last
+    $('chosenDates').textContent = last
+      ? format(first) + (last === first ? '' : ' 〜 ' + format(last)) + '（' + span(first, last) + '日間）'
+      : format(first) + ' 〜 最後の日を選択'
   }
-  function drawMonth() {
-    $('monthLabel').textContent = month.slice(0, 4) + '年' + Number(month.slice(5, 7)) + '月'
-    $('monthBack').disabled = month === '0000-01-01'
-    $('monthNext').disabled = month === '9999-12-01'
-    const offset = (new Date(month).getUTCDay() + 6) % 7
+
+  function drawMonth(grid, label, m) {
+    label.textContent = m.slice(0, 4) + '年' + Number(m.slice(5, 7)) + '月'
+    const offset = (new Date(m).getUTCDay() + 6) % 7
     grid.innerHTML = Array.from({ length: 42 }, (_, i) => {
-      const d = plus(month, i - offset)
-      if (!validDay(d)) return '<span></span>'
-      const other = d.slice(0, 7) !== month.slice(0, 7)
+      const d = plus(m, i - offset)
+      if (!validDay(d) || monthOf(d) !== m) return '<span></span>'
       const current = d === today ? ' aria-current="date"' : ''
-      const label = d.slice(0, 4) + '年' + shortDate(d).replace('/', '月') + '日' + '月火水木金土日'[i % 7] + '曜日'
-      return `<button data-day="${d}" aria-label="${label}"${current} class="${other ? 'outside' : ''}">${Number(d.slice(8))}</button>`
+      const name = label.textContent + Number(d.slice(8)) + '日' + weekdays[i % 7] + '曜日'
+      return `<button data-day="${d}" aria-label="${name}"${current}>${Number(d.slice(8))}</button>`
     }).join('')
-    highlight()
-  }
-  function setLength(n) {
-    count = n
-    field.value = String(n)
-    highlight()
   }
   function showMonth(d) {
-    month = d.slice(0, 7) + '-01'
-    drawMonth()
-  }
-  function selectDay(d) {
-    first = d
-    if (!lastDay()) setLength(1)
-    if (d.slice(0, 7) !== month.slice(0, 7)) showMonth(d)
-    else highlight()
-  }
-  $('monthBack').onclick = () => showMonth(plus(month, -1))
-  $('monthNext').onclick = () => showMonth(plus(month, 31))
-  $('goToday').onclick = () => selectDay(today)
-  $('seven').onclick = () => setLength(7)
-  $('fourteen').onclick = () => setLength(14)
-  $('shorter').onclick = () => setLength(Math.max(1, Math.min(count - 1, maxDays())))
-  $('longer').onclick = () => setLength(count + 1)
-  field.value = String(count)
-  field.onfocus = () => field.select()
-  field.oninput = () => {
-    const value = field.value.normalize('NFKC').trim()
-    count = /^\d+$/.test(value) ? Number(value) : 0
+    month = monthOf(d)
+    $('monthBack').disabled = month === '0000-01-01'
+    $('monthNext').disabled = month === '9999-12-01'
+    drawMonth(grids[0], $('monthLabel'), month)
+    if (!$('monthNext').disabled) drawMonth(grids[1], $('secondLabel'), following(month))
+    else {
+      grids[1].innerHTML = ''
+      $('secondLabel').textContent = ''
+    }
     highlight()
   }
-  field.onkeydown = e => {
-    if (e.key === 'Enter') field.blur()
+  $('monthBack').onclick = () => showMonth(plus(month, -1))
+  $('monthNext').onclick = () => showMonth(following(month))
+  for (const [id, , a, b] of shortcuts) {
+    $(id).onclick = () => {
+      first = a
+      last = b
+      showMonth(first)
+    }
   }
 
-  // A tap moves the entire range. A drag defines a new range in either direction.
+  // The first tap anchors the range, even when the user switches months.
   let drag = null, dragged = false
-  grid.onclick = e => {
-    if (dragged && e.detail) return
-    const d = e.target.dataset.day
-    if (d) selectDay(d)
+  for (const grid of grids) {
+    grid.onclick = e => {
+      const d = e.target.dataset.day
+      if (!d || (dragged && e.detail)) return
+      if (last) {
+        first = d
+        last = null
+      } else {
+        [first, last] = ordered(first, d)
+      }
+      highlight()
+    }
+    grid.onpointerdown = e => {
+      const anchor = e.target.dataset.day
+      if (!anchor || !e.isPrimary || e.button !== 0) return
+      dragged = false
+      drag = { anchor, first, last, id: e.pointerId }
+      e.target.setPointerCapture(e.pointerId)
+    }
+    grid.onpointerover = e => {
+      if (!drag && !last && e.pointerType === 'mouse') highlight(e.target.dataset.day)
+    }
+    grid.onpointermove = e => {
+      if (drag?.id !== e.pointerId) return
+      const d = document.elementFromPoint(e.clientX, e.clientY)?.dataset.day
+      if (!validDay(d) || d === (drag.hover || drag.anchor)) return
+      drag.hover = d
+      dragged = true
+      ;[first, last] = ordered(drag.anchor, d)
+      highlight()
+    }
+    grid.onpointerleave = () => {
+      if (!drag && !last) highlight()
+    }
+    grid.onpointerup = e => {
+      if (drag?.id === e.pointerId) drag = null
+    }
+    grid.onpointercancel = e => {
+      if (drag?.id !== e.pointerId) return
+      first = drag.first
+      last = drag.last
+      drag = null
+      highlight()
+    }
   }
-  grid.onpointerdown = e => {
-    const anchor = e.target.dataset.day
-    if (!anchor || !e.isPrimary || e.button !== 0) return
-    dragged = false
-    drag = { anchor, first, count, id: e.pointerId }
-    e.target.setPointerCapture(e.pointerId)
-  }
-  grid.onpointermove = e => {
-    if (!drag || drag.id !== e.pointerId) return
-    const hit = document.elementFromPoint(e.clientX, e.clientY)
-    const d = hit?.dataset.day
-    if (!d || d === (drag.hover || drag.anchor)) return
-    drag.hover = d
-    dragged = true
-    first = d < drag.anchor ? d : drag.anchor
-    setLength(span(first, d > drag.anchor ? d : drag.anchor))
-  }
-  grid.onpointerup = e => {
-    if (drag?.id !== e.pointerId) return
-    drag = null
-  }
-  grid.onpointercancel = e => {
-    if (drag?.id !== e.pointerId) return
-    first = drag.first
-    setLength(drag.count)
-    drag = null
-  }
+  $('dismiss').onclick = () => modal.close()
   $('move').onclick = () => {
-    if (lastDay()) go(first, lastDay())
+    if (last) go(first, last)
   }
-  drawMonth()
+  showMonth(month)
 }
 $('share').onclick = () => {
   const link = location.origin + location.pathname + query + '#' + key
