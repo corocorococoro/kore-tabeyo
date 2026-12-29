@@ -2,6 +2,12 @@
   box-sizing: border-box;
 }
 :root {
+  /* The browser and host measure from the same viewport edge. */
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--host-top, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--host-right, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--host-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--host-left, 0px));
+  scroll-padding-top: var(--safe-top);
   --ink: #2e3832;
   --green: #347359;
   --line: #e6e4dc;
@@ -10,6 +16,7 @@
 }
 body {
   margin: 0;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: #faf9f5;
   color: var(--ink);
   font-family:
@@ -382,6 +389,16 @@ h2 svg {
 dialog #saveMeal + #x {
   margin-left: 0;
 }
+/* Modal dialogs are in the top layer, outside the body's padded content. */
+dialog {
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  max-width: calc(100% - var(--safe-left) - var(--safe-right));
+  max-height: min(92dvh, calc(100dvh - var(--safe-top) - var(--safe-bottom)));
+}
+dialog #x, dialog #saveMeal {
+  min-height: 44px;
+  min-width: 44px;
+}
 dialog input {
   font-size: max(16px, 1rem);
   scroll-margin-block: 85px;
@@ -397,9 +414,11 @@ dialog h2 {
 @media (max-width: 750px), (pointer: coarse) {
   dialog[open] {
     position: fixed;
-    inset: calc(var(--viewTop, 0px) + 10px) 0 auto;
+    --top-gap: max(10px, var(--safe-top));
+    --bottom-gap: max(20px, var(--safe-bottom));
+    inset: calc(var(--viewTop, 0px) + var(--top-gap)) var(--safe-right) auto var(--safe-left);
     margin: 0 auto;
-    max-height: calc(var(--viewHeight, 100dvh) - 30px);
+    max-height: calc(var(--viewHeight, 100dvh) - var(--top-gap) - var(--bottom-gap));
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 16px;
@@ -524,7 +543,6 @@ dialog h2 {
 }
 dialog {
   width: min(540px, 95vw);
-  max-height: 92dvh;
   border: 0;
   border-radius: 20px;
   color: inherit;
@@ -979,9 +997,6 @@ dialog .range-note {
   margin-bottom: 10px;
 }
 @media (display-mode: standalone) {
-  body {
-    padding-bottom: env(safe-area-inset-bottom);
-  }
   #install {
     display: none;
   }

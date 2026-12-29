@@ -38,6 +38,21 @@ document
         el.dataset.i === 'basket' ? 30 : el.dataset.i === 'down' ? 15 : 19,
       )),
   )
+// The Apps SDK can supply additional insets when the host overlays its own controls.
+// https://developers.openai.com/apps-sdk/reference/
+function setHostInsets(area) {
+  const style = document.documentElement.style
+  for (const edge of ['top', 'right', 'bottom', 'left']) {
+    const value = area?.insets?.[edge]
+    const pixels = Number.isFinite(value) && value > 0 ? value : 0
+    style.setProperty('--host-' + edge, pixels + 'px')
+  }
+}
+if (window.openai?.safeArea) setHostInsets(window.openai.safeArea)
+window.addEventListener('openai:set_globals', (event) => {
+  const area = event.detail?.globals?.safeArea
+  if (area !== undefined) setHostInsets(area)
+})
 const standalone = !!(
   window.navigator?.standalone || window.matchMedia?.('(display-mode: standalone)')?.matches
 )

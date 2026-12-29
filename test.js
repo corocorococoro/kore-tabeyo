@@ -468,6 +468,46 @@ test('quick add submits to the worker, reloads, and restores purchased items', a
   const rows = await (await request(null, undefined, key)).json()
   assert.equal(rows.filter((r) => r.id.startsWith('extra_')).length, 2)
 })
+test('header and dialogs respect browser and host safe areas when switching display modes', async () => {
+  const html = await (await worker.fetch(new Request('https://example.org/'), {})).text()
+  assert.match(html, /name="viewport"[^>]*viewport-fit=cover/)
+  for (const edge of ['top', 'right', 'bottom', 'left']) {
+    assert.ok(html.includes(`--safe-${edge}: max(env(safe-area-inset-${edge}, 0px), var(--host-${edge}, 0px))`))
+  }
+  assert.match(html, /body\s*\{[^}]*padding: var\(--safe-top\) var\(--safe-right\) var\(--safe-bottom\) var\(--safe-left\)/)
+  assert.ok(html.includes('inset: calc(var(--viewTop, 0px) + var(--top-gap))'))
+  assert.ok(html.includes('max-height: calc(var(--viewHeight, 100dvh) - var(--top-gap) - var(--bottom-gap))'))
+
+  const props = {}, events = {}, nodes = { modal: { showModal() {} } }
+  const doc = {
+    documentElement: { style: { setProperty: (name, value) => (props[name] = value) } },
+    getElementById: (id) => (nodes[id] ??= { children: [] }),
+    addEventListener() {},
+    querySelectorAll: () => [],
+  }
+  const host = {
+    openai: { safeArea: { insets: { top: 31, bottom: 22, left: 0, right: 0 } } },
+    addEventListener(type, fn) { events[type] = fn },
+  }
+  const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1]
+  const run = new Function('window', 'document', 'location', 'setInterval', 'fetch', script)
+  const loc = new URL('https://example.org/#' + 'b'.repeat(48))
+  run(host, doc, loc, () => {}, async () => Response.json([]))
+  assert.equal(props['--host-top'], '31px')
+  const update = globals => events['openai:set_globals']({ detail: { globals } })
+  update({ displayMode: 'fullscreen', safeArea: { insets: { top: 76.5, bottom: 20 } } })
+  assert.equal(props['--host-top'], '76.5px')
+  nodes.date.onclick()
+  assert.match(nodes.modal.innerHTML, /献立の期間/)
+  update({ theme: 'dark' })
+  assert.equal(props['--host-top'], '76.5px')
+  update({ safeArea: { insets: { top: 0, left: 42, right: 42, bottom: -1 } } })
+  assert.equal(props['--host-top'], '0px')
+  assert.equal(props['--host-left'], '42px')
+  assert.equal(props['--host-bottom'], '0px')
+  update({ displayMode: 'inline', safeArea: null })
+  assert.ok(Object.values(props).every(v => v === '0px'))
+})
 test('phone editor keeps focused text above the keyboard and below Save', () => {
   const src = fs.readFileSync('app.js', 'utf8')
   const start = src.indexOf('const editorSelector ')
