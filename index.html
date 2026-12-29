@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>これ食べよ｜ふたりの献立</title>
+    <meta name="theme-color" content="#faf9f5" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="これ食べよ" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/mint-twins-180.png" />
+    <link rel="icon" sizes="192x192" href="/mint-twins-192.png" />
+    <script>
+      try {
+        const launchKey = location.hash.slice(1) || localStorage.getItem('meal-key')
+        if (/^[0-9a-f]{48}$/.test(launchKey))
+          document.cookie =
+            'meal_launch=' +
+            launchKey +
+            '; Path=/app.webmanifest; Secure; SameSite=Strict; Max-Age=1800'
+      } catch {}
+    </script>
+    <link rel="manifest" href="/app.webmanifest" crossorigin="use-credentials" />
+    <style>
+      /*css*/
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section aria-label="献立">
+        <div class="toolbar">
+          <h1 class="brand">
+            <img src="/mint-twins-192.png" width="28" height="28" alt="" />これ食べよ
+          </h1>
+          <button id="date" aria-haspopup="dialog"></button>
+          <details id="options">
+            <summary aria-label="その他の操作">
+              <svg
+                aria-hidden="true"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <circle cx="5" cy="12" r="1.8" />
+                <circle cx="12" cy="12" r="1.8" />
+                <circle cx="19" cy="12" r="1.8" />
+              </svg>
+            </summary>
+            <div class="menu">
+              <button id="share"><i data-i="share"></i>LINEで共有</button>
+              <button id="install">ホーム画面に追加</button>
+              <button id="restore" hidden>共有リンクを開く</button>
+              <span id="status" role="status"></span>
+            </div>
+          </details>
+        </div>
+        <div id="syncError" role="alert"></div>
+        <div id="offline" role="status" hidden></div>
+        <div id="pager" hidden></div>
+        <div id="days" aria-label="選択期間の献立"></div>
+      </section>
+      <section id="shopping">
+        <div class="shopbar">
+          <h2><i data-i="basket"></i>買い物リスト</h2>
+          <div id="progress"></div>
+          <div class="shopactions">
+            <label class="toggle"><input type="checkbox" id="filter" />購入済みを隠す</label>
+          </div>
+        </div>
+        <form id="quickAdd">
+          <input
+            id="newItem"
+            aria-label="買い物リストに食材を追加"
+            type="text"
+            placeholder="食材を入力"
+            maxlength="200"
+            enterkeyhint="done"
+            autocomplete="off"
+            required
+          />
+          <button id="add" class="primary" type="submit"><i data-i="plus"></i>追加</button>
+        </form>
+        <div id="addFeedback" role="status"></div>
+        <div id="lists"></div>
+      </section>
+    </main>
+    <dialog id="modal"></dialog>
+    <div id="notice" role="alert" hidden></div>
+    <script type="module">
+      /*app*/
+    </script>
+  </body>
+</html>

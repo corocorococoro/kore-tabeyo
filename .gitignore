@@ -1,0 +1,11 @@
+dist/
+*.sqlite*
+.sites-runtime/
+node_modules/
+.openai/
+.env
+.env.*
+.dev.vars*
+.wrangler/
+.yomiyasu/
+.DS_Store
