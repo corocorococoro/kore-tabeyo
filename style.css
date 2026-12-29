@@ -856,10 +856,6 @@ dialog .range-note {
   .period-picker { gap: 12px; }
   .months { gap: 0; }
   .month-panel strong { font-size: .95rem; }
-  .calendar-days {
-    grid-auto-rows: clamp(32px, calc((100dvh - 380px) / 10), 44px);
-    row-gap: 2px;
-  }
   .calendar-days .next-dates:not([aria-pressed="true"]) {
     background: #f2f5f2;
   }
