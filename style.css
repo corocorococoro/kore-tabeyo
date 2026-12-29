@@ -856,7 +856,8 @@ dialog .range-note {
   .period-picker { gap: 12px; }
   .months { gap: 0; }
   .month-panel strong { font-size: .95rem; }
-  .calendar-days .next-dates:not([aria-pressed="true"]) {
+  .calendar-days .adjacent-date:first-child { font-size: .875rem; }
+  .calendar-days .adjacent-date:not([aria-pressed="true"]) {
     background: #f2f5f2;
   }
   .range-footer {

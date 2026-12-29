@@ -557,22 +557,23 @@ $('date').onclick = () => {
 
   const narrow = window.matchMedia?.('(max-width: 820px)')
   const monthName = d => d.slice(0, 4) + '年' + Number(d.slice(5, 7)) + '月'
-  function drawCalendar(grid, label, from, finishWeek = false) {
+  function drawCalendar(grid, label, from, fillWeeks = false) {
     label.textContent = monthName(from)
     const offset = (new Date(from).getUTCDay() + 6) % 7
     const until = from === '9999-12-01' ? '9999-12-31' : plus(following(from), -1)
     const slots = offset + span(from, until)
-    // Only fill the unused cells through Sunday in the single-month view.
-    const length = finishWeek ? Math.ceil(slots / 7) * 7 : slots
+    // On phones, fill only the partial weeks at either end of the month.
+    const length = fillWeeks && until !== '9999-12-31' ? Math.ceil(slots / 7) * 7 : slots
     grid.innerHTML = Array.from({ length }, (_, i) => {
-      if (i < offset) return '<span></span>'
+      if (i < offset && (!fillWeeks || from === '0000-01-01')) return '<span></span>'
       const d = plus(from, i - offset)
       const current = d === today ? ' aria-current="date"' : ''
-      const later = d > until ? ' class="next-dates"' : ''
+      const adjacent = d < from || d > until ? ' class="adjacent-date"' : ''
       const day = Number(d.slice(8))
       const name = monthName(d) + day + '日' + weekdays[i % 7] + '曜日'
-      const text = d > until && day === 1 ? Number(d.slice(5, 7)) + '/1' : day
-      return `<button data-day="${d}" aria-label="${name}"${current}${later}>${text}</button>`
+      const markMonth = (d < from && i === 0) || (d > until && day === 1)
+      const text = markMonth ? Number(d.slice(5, 7)) + '/' + day : day
+      return `<button data-day="${d}" aria-label="${name}"${current}${adjacent}>${text}</button>`
     }).join('')
   }
   function showMonth(d) {
@@ -580,7 +581,7 @@ $('date').onclick = () => {
     $('monthBack').disabled = month === '0000-01-01'
     $('monthNext').disabled = month === '9999-12-01'
     const next = $('monthNext').disabled ? null : following(month)
-    drawCalendar(grids[0], $('monthLabel'), month, Boolean(narrow?.matches && next))
+    drawCalendar(grids[0], $('monthLabel'), month, narrow?.matches)
     if (next && !narrow?.matches) drawCalendar(grids[1], $('secondLabel'), next)
     else {
       grids[1].innerHTML = ''
